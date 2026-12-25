@@ -33,6 +33,34 @@ pub const PieceTable = struct {
         return pt;
     }
 
+    pub fn initFromFile(io: std.Io, allocator: std.mem.Allocator, file: std.Io.File) !PieceTable {
+        const size = try file.length(io);
+        if (size == 0) return .{ .original = &.{}, .total_len = 0 };
+
+        const mapped = try std.posix.mmap(
+            null,
+            size,
+            .{ .READ = true },
+            .{ .TYPE = .PRIVATE },
+            file.handle,
+            0,
+        );
+
+        var pt: Self = .{
+            .original = mapped,
+            .mapped = mapped,
+            .total_len = size,
+        };
+
+        try pt.pieces.append(allocator, .{
+            .source = .original,
+            .start = 0,
+            .len = size,
+        });
+
+        return pt;
+    }
+
     pub fn deinit(self: *Self, allocator: std.mem.Allocator) void {
         if (self.mapped) |m| std.posix.munmap(m);
         self.add.deinit(allocator);
